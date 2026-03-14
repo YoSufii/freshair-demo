@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>FreshAir Realty — Request Consultation</title>
+<style>
+  :root{--bg:#0f1724;--card:#0b1220;--accent:#ff6b6b;--muted:#9aa4b2}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;background:linear-gradient(180deg,#071025 0%, #071a2b 100%);color:#eef2f7}
+  .wrap{max-width:960px;margin:48px auto;padding:32px}
+  .hero{display:flex;gap:32px;align-items:center}
+  .brand{flex:1}
+  .brand h1{margin:0;font-size:28px;letter-spacing:-0.5px}
+  .brand p{color:var(--muted);margin-top:8px}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));border-radius:12px;padding:22px;box-shadow:0 6px 30px rgba(2,6,23,0.6);min-width:360px}
+  label{display:block;font-size:13px;margin-bottom:6px;color:#d9e3ee}
+  input,select,textarea{width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02);color:#eef2f7;outline:none;font-size:14px}
+  textarea{min-height:92px;resize:vertical}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .btn{display:inline-block;background:linear-gradient(90deg,var(--accent),#ff8f8f);color:#071022;padding:10px 16px;border-radius:10px;border:none;font-weight:600;cursor:pointer;margin-top:8px}
+  .lead-list{margin-top:20px;max-height:220px;overflow:auto;border-radius:8px;padding:12px;background:rgba(255,255,255,0.01);border:1px solid rgba(255,255,255,0.02)}
+  .lead{border-left:4px solid rgba(255,255,255,0.04);padding:8px 12px;margin-bottom:8px}
+  .small{font-size:13px;color:var(--muted)}
+  .foot{margin-top:18px;color:var(--muted);font-size:13px}
+  .success{background:linear-gradient(90deg,#2bd18a, #7ef0c0);color:#022; padding:8px 12px;border-radius:8px;display:inline-block;margin-left:10px}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div class="brand">
+        <h1>FreshAir Realty</h1>
+        <p class="small">Demo: visitor fills form → webhook sends to Zapier → n8n automation. Submissions persist on this page for demo purposes.</p>
+      </div>
+
+      <div class="card" id="formCard">
+        <form id="leadForm">
+          <div style="margin-bottom:12px"><label>Full name</label><input required name="name" placeholder="e.g. John Doe"></div>
+          <div style="margin-bottom:12px" class="row">
+            <div><label>Email</label><input required type="email" name="email" placeholder="john@domain.com"></div>
+            <div><label>Phone</label><input name="phone" placeholder="+1 555 555 5555"></div>
+          </div>
+          <div style="margin-bottom:12px" class="row">
+            <div><label>Location interest</label>
+              <select name="location">
+                <option>Manhattan</option><option>Brooklyn</option><option>Queens</option><option>Bronx</option>
+              </select>
+            </div>
+            <div><label>Budget range</label>
+              <select name="budget">
+                <option>$300k–$500k</option><option>$500k–$800k</option><option>$800k+</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-bottom:12px"><label>Message</label><textarea name="message" placeholder="Any specifics..."></textarea></div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div>
+              <button class="btn" type="submit">Send Request</button>
+              <span id="status" class="small"></span>
+            </div>
+            <div class="small">Live demo — leads stored in browser for session.</div>
+          </div>
+        </form>
+
+        <div class="foot small">After submit you will see the lead appear below and Zapier will receive the webhook.</div>
+
+        <div class="lead-list" id="leadsContainer">
+          <!-- submitted leads will appear here -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/*
+  QUICK: replace the placeholder with your Zapier "Catch Hook" URL
+  Example Zapier webhook: https://hooks.zapier.com/hooks/catch/123456/abcdef
+*/
+const ZAPIER_URL = "REPLACE_WITH_YOUR_ZAPIER_WEBHOOK_URL";
+
+const form = document.getElementById('leadForm');
+const leadsContainer = document.getElementById('leadsContainer');
+const status = document.getElementById('status');
+
+function loadLeads(){
+  const saved = localStorage.getItem('demo_leads');
+  if(!saved) return;
+  const arr = JSON.parse(saved);
+  arr.reverse().forEach(addLeadToUI);
+}
+function saveLead(lead){
+  const arr = JSON.parse(localStorage.getItem('demo_leads') || '[]');
+  arr.push(lead);
+  localStorage.setItem('demo_leads', JSON.stringify(arr));
+}
+function addLeadToUI(lead){
+  const el = document.createElement('div');
+  el.className = 'lead';
+  el.innerHTML = '<strong>'+escapeHtml(lead.name)+'</strong> <span class="small">• '+escapeHtml(lead.email)+'</span>'
+    +'<div class="small">Phone: '+escapeHtml(lead.phone || '—')+' • Location: '+escapeHtml(lead.location || '—')+' • Budget: '+escapeHtml(lead.budget || '—')+'</div>'
+    +'<div style="margin-top:6px">'+(lead.message?escapeHtml(lead.message):'<span class="small">no message</span>')+'</div>';
+  leadsContainer.prepend(el);
+}
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+
+form.addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const f = new FormData(form);
+  const body = {};
+  for(const [k,v] of f.entries()) body[k]=v;
+  status.textContent = 'Submitting...';
+  try{
+    if(!ZAPIER_URL || ZAPIER_URL.includes('REPLACE_WITH')) throw new Error('Replace ZAPIER_URL in the HTML with your webhook URL');
+
+    // send to Zapier
+    await fetch(ZAPIER_URL, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body),
+    });
+
+    // success: show on page and save locally
+    saveLead(body);
+    addLeadToUI(body);
+    status.innerHTML = '<span class="success">Sent</span>';
+    form.reset();
+    setTimeout(()=>status.textContent='', 2200);
+  } catch(err){
+    console.error(err);
+    status.textContent = 'Error — check webhook URL in HTML';
+  }
+});
+
+loadLeads();
+</script>
+</body>
+</html>
